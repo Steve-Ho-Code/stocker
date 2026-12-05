@@ -46,16 +46,44 @@ At minimum, set `API_TOKEN`, `CHANNEL_ID`, `SUPER_ADMIN_TELEGRAM_ID`, and the AP
 
 ### 3. Run with Docker
 
-Docker Compose starts the bot, PostgreSQL, and Redis:
+For a fresh install, run:
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
 
-Apply database migrations the first time you start a new database:
+Compose waits for PostgreSQL to be ready, then runs `alembic upgrade head`
+as the one-shot `migrate` service. The bot starts after migrations succeed
+and Redis responds to its health check. The migration and the bot both use
+`DATABASE_URL` from `.env`. If startup stops at migrations, inspect
+`docker compose logs migrate`, fix the reported error, then rerun the same
+Compose command.
+
+Redis writes runtime settings to the named `redis_data` volume, which survives
+container recreation and ordinary `docker compose down`. Redis snapshots dirty
+data every 60 seconds, so an abrupt shutdown can lose recent changes. Keep the
+volumes when replacing containers.
+
+#### Preserve settings from an existing deployment
+
+Before running the updated Compose stack for the first time, stop the old bot
+and export a snapshot from the running Redis container:
 
 ```bash
-docker exec -it stocker_bot alembic upgrade head
+backup_dir=$(mktemp -d)
+docker stop stocker_bot
+docker exec stocker_redis redis-cli SAVE
+docker cp stocker_redis:/data/dump.rdb "$backup_dir/dump.rdb"
+```
+
+With the updated Compose file, seed the new volume before the first startup.
+Keep the backup until you have verified the restored settings.
+
+```bash
+docker compose run --rm --no-deps \
+  -v "$backup_dir/dump.rdb:/restore/dump.rdb:ro" \
+  --entrypoint sh redis -c 'test ! -e /data/dump.rdb && cp /restore/dump.rdb /data/dump.rdb'
+docker compose up -d --build
 ```
 
 ### 4. Synchronize the Telegram command menu

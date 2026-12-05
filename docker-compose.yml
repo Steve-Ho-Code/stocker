@@ -1,13 +1,7 @@
-# This file orchestrates the services required to run the Stocker bot.
-# It starts the bot application, a PostgreSQL database, and a Redis cache.
-#
-# Usage:
-#   1. Fill in your .env file.
-#   2. Run `docker-compose up --build`
-#   3. In a separate terminal, run the database migration (first time only):
-#      `docker exec -it stocker_bot alembic upgrade head`
-
-version: '3.8'
+x-stocker: &stocker
+  build: .
+  env_file:
+    - .env
 
 services:
   db:
@@ -21,25 +15,44 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data/
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
   redis:
     image: redis:6.2-alpine
     container_name: stocker_redis
+    command: ["redis-server", "--save", "60", "1"]
     ports:
       - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *stocker
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
 
   bot:
-    build: .
+    <<: *stocker
     container_name: stocker_bot
-    env_file:
-      - .env
     volumes:
       - ./logs:/app/logs
     depends_on:
-      - db
-      - redis
-
-
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
 
 volumes:
   postgres_data:
+  redis_data:
