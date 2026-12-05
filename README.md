@@ -4,7 +4,7 @@ Stocker is a Telegram bot that sends stock and ETF price updates to a Telegram c
 
 ## Tech Stack
 
-* **Language:** Python 3.10+
+* **Language:** Python 3.11+
 * **Bot framework:** python-telegram-bot
 * **Scheduling:** APScheduler
 * **Database:** PostgreSQL, SQLAlchemy, Alembic
@@ -14,7 +14,7 @@ Stocker is a Telegram bot that sends stock and ETF price updates to a Telegram c
 ## Prerequisites
 
 * Docker and Docker Compose for the recommended setup.
-* Python 3.10+ for local development without Docker.
+* Python 3.11+ for local development without Docker.
 * A Telegram bot token from BotFather.
 * A Telegram channel or chat where the bot can send messages.
 * A Finnhub or Alpha Vantage API key.
