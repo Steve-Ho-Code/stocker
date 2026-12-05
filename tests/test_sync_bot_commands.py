@@ -36,11 +36,10 @@ def test_command_menu_contains_only_visible_commands():
         ("set_timer", "Set the price update interval"),
         ("set_schedule_window", "Set the daily update schedule window"),
         ("set_schedule_timezone", "Set the schedule timezone"),
+        ("grant_admin", "Grant admin access to a registered user"),
+        ("cancel", "Cancel the current prompt"),
     ]
     assert all(isinstance(command, BotCommand) for command in BOT_COMMANDS)
-    assert {command.command for command in BOT_COMMANDS}.isdisjoint(
-        {"grant_admin", "cancel"}
-    )
 
 
 @pytest.mark.asyncio

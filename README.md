@@ -150,8 +150,8 @@ Manual `/update` commands are not restricted by the schedule window.
 | `/grant_admin <user_id>` | Super admin | Grants admin privileges to a registered user. The target user must run `/start` at least once first. |
 | `/cancel` | Anyone in prompt | Cancels an active interactive prompt. |
 
-`/grant_admin` and `/cancel` remain available to their existing handlers but are
-intentionally excluded from Telegram's visible command menu.
+`/grant_admin` and `/cancel` appear in the Telegram command menu.
+The access rules in the table above apply when a command is selected.
 
 ## Logging
 
