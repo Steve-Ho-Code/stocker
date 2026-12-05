@@ -43,3 +43,8 @@ jobs:
     - name: Build Docker Image
       run: |
         docker build . --tag stocker:latest
+
+    - name: Smoke test the Docker image
+      run: |
+        docker run --rm -e API_TOKEN=123456:ci-test-token -e CHANNEL_ID=ci-test-channel stocker:latest \
+          python -c "from telegram.ext import Application; from src import config, main; app = Application.builder().token(config.settings.API_TOKEN).build(); main.scheduler_service.schedule_price_update(app.job_queue, main.timer)"
