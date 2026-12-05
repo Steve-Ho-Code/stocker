@@ -45,6 +45,21 @@ jobs:
         docker run --rm -e API_TOKEN=123456:ci-test-token -e CHANNEL_ID=ci-test-channel stocker:latest \
           python -c "from telegram.ext import Application; from src import config, main; app = Application.builder().token(config.settings.API_TOKEN).build(); main.scheduler_service.schedule_price_update(app.job_queue, main.timer)"
 
+    - name: Verify Compose migrations and Redis persistence
+      run: |
+        cp .env.example .env
+        sed -i 's/^SUPER_ADMIN_TELEGRAM_ID=.*/SUPER_ADMIN_TELEGRAM_ID=0/' .env
+        trap 'docker compose down --volumes' EXIT
+        docker compose config --quiet
+        docker compose up -d --wait db redis
+        docker compose up -d --build migrate
+        docker compose wait migrate
+        docker compose run --rm --no-deps migrate
+        docker compose exec -T db psql -U user -d stocker -v ON_ERROR_STOP=1 -c 'SELECT id FROM users LIMIT 1'
+        docker compose exec -T redis redis-cli SET stocker:settings:symbol SPY
+        docker compose up -d --wait --force-recreate redis
+        test "$(docker compose exec -T redis redis-cli --raw GET stocker:settings:symbol)" = SPY
+
     - name: Security Scan with pip-audit
       run: |
         pip-audit
