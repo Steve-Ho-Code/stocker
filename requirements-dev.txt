@@ -6,3 +6,7 @@ pytest==9.0.3
 pytest-mock==3.14.0
 pytest-asyncio==1.4.0
 pip-audit==2.7.3
+
+# Patched versions of the audit tooling dependencies.
+filelock==4.2.1
+setuptools==84.1.0
