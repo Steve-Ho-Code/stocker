@@ -83,3 +83,44 @@ async def test_get_asset_price_no_global_quote(mocker):
     assert price_data is not None
     assert "error" in price_data
     assert price_data["error"] == "Some info"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", ["finnhub", "alpha_vantage"])
+async def test_price_update_uses_the_requested_symbol_after_a_change(mocker, monkeypatch, provider):
+    from src import config
+    from src.bot.handlers import send_price_update
+
+    monkeypatch.setattr(config.settings, "ACTIVE_PROVIDER", provider)
+    monkeypatch.setattr(config.settings, "SYMBOL", "CACHE_OLD")
+
+    async def fetch(url):
+        old_symbol = "symbol=CACHE_OLD&" in url
+        assert old_symbol or "symbol=CACHE_NEW&" in url
+        price = 100 if old_symbol else 200
+        # Simulate a setting change while the initial quote is in flight.
+        config.settings.SYMBOL = "CACHE_NEW"
+        response = MagicMock()
+        if provider == "finnhub":
+            response.json.return_value = {"c": price, "d": 0, "dp": 0}
+        else:
+            response.json.return_value = {
+                "Global Quote": {"05. price": str(price), "09. change": "0", "10. change percent": "0%"}
+            }
+        return response
+
+    client = mocker.patch("httpx.AsyncClient").return_value
+    mock_get = AsyncMock(side_effect=fetch)
+    client.__aenter__.return_value.get = mock_get
+    bot = AsyncMock()
+
+    await send_price_update(bot)
+    await send_price_update(bot)
+    await send_price_update(bot)
+
+    assert mock_get.await_count == 2
+    assert [call.kwargs["text"].splitlines()[0] for call in bot.send_message.await_args_list] == [
+        "CACHE_OLD: $100.00",
+        "CACHE_NEW: $200.00",
+        "CACHE_NEW: $200.00",
+    ]
