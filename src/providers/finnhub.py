@@ -10,15 +10,16 @@ logger = logging.getLogger(__name__)
 PROVIDER_NAME = "finnhub"
 
 @cached(ttl=60)
-async def get_asset_price_cached() -> Optional[Dict[str, str]]:
-    return await get_asset_price(use_cache=False)
+async def get_asset_price_cached(symbol: str) -> Optional[Dict[str, str]]:
+    return await get_asset_price(use_cache=False, symbol=symbol)
 
-async def get_asset_price(use_cache: bool = True) -> Optional[Dict[str, str]]:
-    """Fetches the current price of the asset specified in the config from Finnhub."""
+async def get_asset_price(use_cache: bool = True, *, symbol: str | None = None) -> Optional[Dict[str, str]]:
+    """Fetches the current price of the requested asset from Finnhub."""
+    symbol = config.settings.SYMBOL if symbol is None else symbol
     if use_cache:
-        return await get_asset_price_cached()
+        return await get_asset_price_cached(symbol)
 
-    url = f'https://finnhub.io/api/v1/quote?symbol={config.settings.SYMBOL}&token={config.settings.FINNHUB_API_KEY}'
+    url = f'https://finnhub.io/api/v1/quote?symbol={symbol}&token={config.settings.FINNHUB_API_KEY}'
     try:
         async with httpx.AsyncClient() as client:
             response = await client.get(url)

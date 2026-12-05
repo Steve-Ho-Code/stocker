@@ -124,10 +124,11 @@ async def grant_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def send_price_update(bot: Bot, user_id: int = None):
     """Sends the asset price to the Telegram channel, or errors to the user."""
-    price_data = await get_asset_price()
+    symbol = config.settings.SYMBOL
+    price_data = await get_asset_price(symbol=symbol)
     if price_data and "error" in price_data:
         # API returned an error (e.g., rate limit, invalid symbol)
-        error_msg = f"API Error fetching {config.settings.SYMBOL}: {price_data['error']}"
+        error_msg = f"API Error fetching {symbol}: {price_data['error']}"
         logger.error(error_msg, extra={'user_id': user_id})
         if user_id:
              await bot.send_message(chat_id=user_id, text=error_msg)
@@ -140,17 +141,17 @@ async def send_price_update(bot: Bot, user_id: int = None):
         change_percent = float(price_data["change_percent"].replace('%',''))
         change_sign = "+" if change > 0 else ""
         message = (
-            f"{config.settings.SYMBOL}: ${price:.2f}\n"
+            f"{symbol}: ${price:.2f}\n"
             f"{change_sign}{change:.2f} ({change_sign}{change_percent:.2f}%)"
         )
         await bot.send_message(chat_id=config.settings.CHANNEL_ID, text=message)
     else:
-        logger.error(f"Could not fetch price for {config.settings.SYMBOL}. No error message from API.")
+        logger.error(f"Could not fetch price for {symbol}. No error message from API.")
         # Only send generic failure message to the channel if it's the scheduled timer
         if not user_id:
-            await bot.send_message(chat_id=config.settings.CHANNEL_ID, text=f"Failed to fetch price for {config.settings.SYMBOL}. Please try again later.")
+            await bot.send_message(chat_id=config.settings.CHANNEL_ID, text=f"Failed to fetch price for {symbol}. Please try again later.")
         else:
-            await bot.send_message(chat_id=user_id, text=f"Failed to fetch price for {config.settings.SYMBOL}. Please try again later.")
+            await bot.send_message(chat_id=user_id, text=f"Failed to fetch price for {symbol}. Please try again later.")
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Sends a welcome message when the /start command is issued and registers the user."""
